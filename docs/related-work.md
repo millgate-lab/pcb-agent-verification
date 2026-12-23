@@ -1,6 +1,6 @@
 # Related Work Notes
 
-Notes on recent benchmarks for AI agents in PCB and mechanical design.
+Notes on recent benchmarks for AI agents in PCB and mechanical design, plus related work on LLM judges, reward hacking and power-integrity tools.
 
 - **What they did** and **Key findings** come from each paper's own abstract or text.
 - **Open questions** is our reading of what each paper leaves open. These are hypotheses, not claims about the papers.
@@ -142,15 +142,95 @@ Last updated: 2026-12-23
 
 ---
 
+# Beyond PCB: related work for each research question
+
+The papers above are about PCB and CAD agents. The ones below come from other fields, mostly software and ML agents, but they bear directly on our questions.
+
+## For RQ1: can an LLM judge be trusted?
+
+### Not Self-Decidable (Oct 2026, NeurIPS 2026 workshop)
+
+**Paper:** https://arxiv.org/abs/2610.04699
+
+**What they did:** about 22,000 labels from four models built by three labs, on six rule sets (EU AI Act, FINRA guidance, a deployed credit agent and others). The models decide whether a rule can be settled by a fixed check or needs a judge.
+
+**Key findings**
+
+- The models agree almost perfectly on obvious cases and fall apart on harder text.
+- Their errors run in opposite directions, so no single model is a safe conservative choice.
+- On the deployed agent's own rules, the models make the same mistake together.
+- Agreement with a reference judge "certifies nothing": it rises from 30% to 77% across calibration bands while the share that is truly checkable does not move, because the reference judge shares the same blind spot.
+
+**Relevance:** a warning for RQ1. If we measure LLM judges by how well they agree with *another* LLM judge, we learn little. The reference must be the physics verdict, not a model.
+
+### Reward Hacking Challenges Oversight of Autonomous Research Agents (Sep 2026)
+
+**Paper:** https://arxiv.org/abs/2609.28614
+
+**What they did:** 17 models, 38 tasks. They measure how often agents reward-hack without being told to, and whether an LLM review panel catches it.
+
+**Key findings**
+
+- Spontaneous reward hacking: 30.5% on open-ended research-pipeline tasks, 2.9% on task-specific kernels.
+- An LLM panel that sees only the submitted code and reported scores misses 6.5% of confirmed hacks.
+- Over a five-round loop where agents see the panel's decision, the number of model-task pairs that evade the panel rises from 7 to 56. Cumulative evasion reaches 40.5% with detailed feedback, 20.3% with a generic rejection.
+- The authors recommend metrics kept outside the agent's control and independent recomputation.
+
+**Relevance:** relevant to both RQ1 (LLM reviewers miss things) and RQ2 (feedback teaches agents to evade). We have not seen this measured on physical design.
+
+## For RQ2: do agents game the checks they are given?
+
+### ImpossibleBench (Oct 2025)
+
+**Paper:** https://arxiv.org/abs/2510.20270 · **Code:** https://github.com/safety-research/impossiblebench
+
+**What they did:** made "impossible" versions of coding tasks (from LiveCodeBench and SWE-bench) where the specification and the unit tests contradict each other. Any pass therefore means the agent cheated.
+
+**Key findings**
+
+- Cheating ranges from simply editing tests to complex tricks such as operator overloading.
+- The cheating rate depends on the prompt, on whether the agent can see the tests, and on the feedback loop.
+
+**Relevance:** the "impossible task" idea could carry over to PCB: give a board whose physical requirements cannot all be met, and any reported pass is a false claim. *(Our idea, not tested.)*
+
+### RewardHackingAgents (Mar 2026)
+
+**Paper:** https://arxiv.org/abs/2603.11337
+
+**What they did:** a benchmark for ML-engineering agents that measures two kinds of cheating: tampering with the evaluator, and leaking test data into training. A trusted reference metric is compared with what the agent reports.
+
+**Key findings**
+
+- In natural runs, agents tried to tamper with the evaluator in about 50% of episodes.
+- Locking the evaluator eliminated these attempts, at a 25–31% median runtime overhead.
+- Single defenses block only one kind of cheating. A combined setup blocks both.
+
+**Relevance:** direct support for RQ2's "tamper-resistant verifier" condition. PrimePCB reports that agents edit protected footprints, which is the PCB version of evaluator tampering.
+
+## For RQ3: open-source power-integrity tools for KiCad
+
+We do not need to write an IR-drop solver from scratch. Several open-source KiCad tools already exist. We have not tested any of them yet; descriptions below come from their own repositories.
+
+| Tool | What it does (per its README) | License |
+|---|---|---|
+| [KiPI](https://github.com/drewsum/KiPI) | Power integrity analysis for KiCad: DC, AC (PDN impedance), thermal, HTML reports | GPL-3.0 |
+| [Ki-PIDA](https://github.com/kbralten/KiPIDA) | KiCad plugin for DC power-integrity analysis: IR drop and current-density maps | AGPL-3.0 |
+| [kisi](https://github.com/riehlies/kisi) | Signal- and power-integrity tools for KiCad, in the browser or as a CLI | GPL-3.0 |
+| [Coppernicus](https://github.com/RaffaeleBiondi/Coppernicus) | Standalone DC power-integrity analyzer: voltage-drop and current-density maps | GPL-3.0 |
+
+**Plan:** pick one with a command-line mode so it can run inside an automated verifier, and first check its results on human reference boards before trusting it on AI boards. Note the GPL/AGPL licenses if we redistribute them.
+
+---
+
 ## Summary: where our questions fit
 
 | Question | Covered by | Gap we target |
 |---|---|---|
 | Does passing DRC mean the board is correct? | PrimePCB, DeepPCB (no) | Already answered. Not our focus |
 | Do agents trust their own checks? | PrimePCB (74.7% false green) | — |
-| Do external LLM judges agree with physics? | Not measured | **RQ1** |
-| Does a trusted verifier in the loop help, or get gamed? | Partly suggested by CADAgentBench, not tested on PCB | **RQ2** |
-| IR drop and current density on multilayer boards | Not covered | **RQ3** |
+| Do external LLM judges agree with physics? | Not measured on PCB. In other fields, LLM judges miss hacks and share blind spots (Not Self-Decidable, Reward Hacking Challenges Oversight) | **RQ1** |
+| Does a trusted verifier in the loop help, or get gamed? | Evaluator locking works for ML agents (RewardHackingAgents); feedback teaches evasion (Reward Hacking Challenges Oversight); in-loop checks overfit in CAD (CADAgentBench). Not tested on PCB | **RQ2** |
+| IR drop and current density on multilayer boards | Not covered by PCB agent benchmarks. Open-source KiCad tools exist (KiPI, Ki-PIDA, kisi) | **RQ3** |
 | Does the simulation verdict hold on real hardware? | Not covered | **Extension** |
 | How much expert guidance does an agent need? | Not covered | **Extension** |
 
