@@ -54,7 +54,7 @@ We are looking for people with:
 - **PCB / hardware design experience**: power delivery, high-speed signals, multilayer boards. Needed to set physical pass/fail thresholds and give expert hints.
 - **Bench measurement skills**: soldering, multimeter, oscilloscope, thermal camera. Needed for real-board validation.
 
-If you are interested, please open an issue or email contact@mgrouter.com.
+If you are interested, please open an issue or email founder@mgrouter.com.
 
 ## References
 
